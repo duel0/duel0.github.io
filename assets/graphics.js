@@ -1970,7 +1970,8 @@
         const sc = 1 / 95;
         ctx.strokeStyle = C.ink; ctx.lineWidth = 0.7;
         ctx.globalAlpha = { evaluation: 0.12, signal: 0.07, network: 0.14, ad: 0.12, glyph: 0.05, 'glyph-red': 0.05, map: 0, campus: 0.06, compound: 0.16, 'attack-years': 0, 'harness-model': 0, 'aof-timeline': 0 }[kind] ?? 0.26;
-        drawContours(ctx, w, h, (x, y) => noise(x * sc + seed % 97, y * sc), range(0.18, 0.86, mini ? 0.07 : 0.045), mini ? 9 : 7);
+        // On social cards the page background already supplies the contours, so the cover skips its own.
+        if (!document.documentElement.hasAttribute('data-og')) drawContours(ctx, w, h, (x, y) => noise(x * sc + seed % 97, y * sc), range(0.18, 0.86, mini ? 0.07 : 0.045), mini ? 9 : 7);
         // Frame.
         ctx.globalAlpha = 0.6; ctx.strokeStyle = C.ink3; ctx.lineWidth = 0.75;
         crosshairs(ctx, w, h, 6, 4);

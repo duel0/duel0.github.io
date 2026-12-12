@@ -715,7 +715,7 @@ async function generateOg(posts) {
     const MARK = '<svg viewBox="0 0 32 32"><path d="M9 27V5h9"/><path d="M9 15h6"/><path d="M15 15h3.5a6 6 0 0 1 0 12H9"/><path class="dim" d="M18 5a5 5 0 0 1 0 10"/><circle class="node" cx="24" cy="21" r="1.9"/></svg>';
     const site = c.key === 'site';
     write(html, fill(tpl, { root: `file://${ROOT}/`, ...c, kicker: esc(c.kicker), figure, logos: fill(logos, { root: `file://${ROOT}/` }),
-      noBg: site ? '' : ' data-no-bg',
+      noBg: '',
       brand: site ? `      <div class="og-brand">\n        ${MARK}\n        <span>Francesco <i>Balassone</i></span>\n      </div>\n` : '',
       footMark: site ? '' : MARK }));
     const { mkdtempSync } = fs;
