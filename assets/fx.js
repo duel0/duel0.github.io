@@ -82,7 +82,7 @@
       samples = [];
       for (let l = 0; l <= total; l += 6) { const p = line.getPointAtLength(l); samples.push([l, p.x, p.y]); }
 
-      nodes.innerHTML = ''; nodeEls = [];
+      nodes.replaceChildren(); nodeEls = [];
       pts.slice(1).forEach(([x, y], i) => {
         const g = el('g', { class: 'ap-node' + (i === pts.length - 2 ? ' is-last' : ''), transform: `translate(${x} ${y})` }, SVG);
         g.append(el('rect', { x: -4, y: -4, width: 8, height: 8 }, SVG));
@@ -251,7 +251,8 @@
   };
 
   const initConsole = () => {
-    const box = el('div', { class: 'console', role: 'dialog', 'aria-label': 'Console', 'aria-hidden': 'true' });
+    const box = el('div', { class: 'console', id: 'console', role: 'dialog', 'aria-label': 'Console' });
+    box.inert = true;   // closed: out of the tab order and the accessibility tree
     box.innerHTML = `
       <div class="console-bar mono"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span>visitor@duel0: ~</span><button type="button" class="console-x" aria-label="Close console">esc</button></div>
       <div class="console-out mono" aria-live="polite"></div>
@@ -474,7 +475,7 @@
       blog: () => { print('opening the blog…', 'dim'); location.href = `${ROOT}blog/`; },
       contact: () => Object.entries(LINKS).forEach(([k, v]) => print({ pre: `${k.padEnd(9)} `, text: v, href: v })),
       links: () => COMMANDS.contact(),
-      clear: () => { out.innerHTML = ''; },
+      clear: () => { out.replaceChildren(); },
       history: () => print(history.map((h, i) => `${String(i + 1).padStart(3)}  ${h}`)),
       date: () => print(new Date().toString()),
       sudo: (args) => {
@@ -595,18 +596,26 @@
       }
     };
 
+    let opener = null;
     const toggle = (force) => {
       const open = force ?? !box.classList.contains('is-open');
+      if (open === box.classList.contains('is-open')) { if (open) input.focus(); return; }
       box.classList.toggle('is-open', open);
       document.body.classList.toggle('console-open', open);
-      box.setAttribute('aria-hidden', String(!open));
+      box.inert = !open;
+      document.querySelector('.term-fab')?.setAttribute('aria-expanded', String(open));
       if (open) {
+        opener = document.activeElement !== document.body ? document.activeElement : null;
         if (!opened) {
           opened = true; prompt();
           print(['napwnli shell v1.0, type `help` to start.', 'hint: there is a flag somewhere on this site. 3 parts.'], 'dim');
         }
         setTimeout(() => input.focus(), 30);
-      } else input.blur();
+      } else {
+        // give focus back to whatever opened the console (or the floating button)
+        const back = opener?.isConnected ? opener : document.querySelector('.term-fab');
+        back?.focus({ preventScroll: true });
+      }
     };
 
     input.addEventListener('keydown', (e) => {
@@ -636,7 +645,7 @@
     });
     document.querySelectorAll('[data-console]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); toggle(true); }));
     // Floating terminal button (bottom right).
-    const fab = el('button', { type: 'button', class: 'term-fab mono', 'aria-label': 'Open terminal', title: 'Open terminal' });
+    const fab = el('button', { type: 'button', class: 'term-fab mono', 'aria-label': 'Terminal', 'aria-controls': 'console', 'aria-expanded': 'false' });
     fab.innerHTML = '<span class="term-fab-ico" aria-hidden="true">&gt;<i></i></span><span class="term-fab-label">terminal</span>';
     fab.addEventListener('click', () => toggle());
     document.body.append(fab);
@@ -652,8 +661,10 @@
     if (alertActive) return;
     alertActive = true;
     const html = document.documentElement;
-    const banner = el('div', { class: 'alert-banner mono', role: 'status' });
-    document.body.append(banner);
+    const banner = el('div', { class: 'alert-banner mono' });
+    const live = el('span', { class: 'visually-hidden', role: 'status' });
+    document.body.append(banner, live);
+    live.textContent = 'Red team engagement in progress.';
     const set = (on) => { if (on) html.dataset.alert = 'on'; else delete html.dataset.alert; window.dispatchEvent(new CustomEvent('fx:alert', { detail: on })); };
     set(true);
     let n = reduceMotion ? 3 : 10;
@@ -665,7 +676,8 @@
         const restore = () => set(false);
         if (window.__wipe) window.__wipe(restore, innerWidth / 2, innerHeight / 2); else restore();
         banner.innerHTML = '<b>✓ CONTAINED</b><span>all systems nominal</span>';
-        setTimeout(() => { banner.classList.add('is-out'); setTimeout(() => { banner.remove(); alertActive = false; }, 500); }, 1400);
+        live.textContent = 'Contained. All systems nominal.';
+        setTimeout(() => { banner.classList.add('is-out'); setTimeout(() => { banner.remove(); live.remove(); alertActive = false; }, 500); }, 1400);
       }, 1300);
     };
     tick();
@@ -708,7 +720,6 @@
     f.classList.add('will-reveal');
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { f.classList.add('is-in'); io.disconnect(); } }, { threshold: 0.35 });
     io.observe(f);
-    f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f.click(); } });
   };
 
   // Hero status: cycles through verbs with a scramble; at night in Naples it is just sleeping.
@@ -722,8 +733,8 @@
     const FR = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏', ZZ = ['z  ', 'zz ', 'zzz', '   '];
     let f = 0;
     const spinStep = () => {
-      const night = 'night' in st.dataset;
-      spin.textContent = night ? ZZ[f % ZZ.length] : reduceMotion ? '⠿' : FR[f % FR.length];
+      const night = 'night' in st.dataset, still = reduceMotion || document.documentElement.dataset.motion === 'off';
+      spin.textContent = still ? (night ? 'z' : '⠿') : night ? ZZ[f % ZZ.length] : FR[f % FR.length];
       f++;
       setTimeout(spinStep, night ? 600 : 80);
     };
@@ -755,6 +766,7 @@
     };
     let i = 0, timer;
     const tick = () => {
+      if (document.documentElement.dataset.motion === 'off') { timer = setTimeout(tick, 3200); return; }
       const h = hourInNaples();
       if (h >= 2 && h < 7) { st.dataset.night = ''; if (word.textContent !== 'sleeping') set('sleeping', 'dim'); }
       else {

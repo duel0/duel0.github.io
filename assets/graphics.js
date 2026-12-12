@@ -45,7 +45,9 @@
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
-  const makeNoise = (seed) => {
+  const noiseCache = new Map();
+  const makeNoise = (seed) => noiseCache.get(seed) || noiseCache.set(seed, buildNoise(seed)).get(seed);
+  const buildNoise = (seed) => {
     const rnd = mulberry32(seed);
     const g = new Float32Array(256 * 256);
     for (let i = 0; i < g.length; i++) g[i] = rnd();
@@ -131,6 +133,17 @@
     }
     ctx.stroke();
   };
+
+  // Coastlines for the places map (34 KB): fetched the first time the map is drawn, then redraw.
+  let geoState = 0;
+  const loadGeo = () => {
+    if (geoState || window.GEO_LAND) return; geoState = 1;
+    const sc = document.createElement('script');
+    sc.src = (document.querySelector('script[src*="graphics.js"]')?.src || '').replace(/graphics\.js.*$/, 'geo-land.js');
+    sc.onload = () => onTheme.forEach((f) => f());
+    document.head.append(sc);
+  };
+  const motionOff = () => document.documentElement.dataset.motion === 'off';
 
   const whenVisible = (el, cb, opts = { threshold: 0.25 }) => {
     if (!('IntersectionObserver' in window)) return cb();
@@ -829,6 +842,19 @@
     };
     const closeLog = () => { if (!selId) return; selId = null; win.hidden = true; if (!running) still(); };
     win.querySelector('.logwin-x').addEventListener('click', closeLog);
+    // Keyboard and screen-reader route to the same logs (the canvas is mouse/touch only).
+    const logList = document.createElement('details');
+    logList.className = 'scene-logs mono';
+    logList.append(Object.assign(document.createElement('summary'), { textContent: 'open a machine\'s logs' }));
+    const logBtns = document.createElement('div');
+    logList.append(logBtns);
+    Object.entries(LOGS).forEach(([id, l]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = l.title;
+      b.addEventListener('click', () => { openLog(id); win.querySelector('.logwin-x').focus(); });
+      logBtns.append(b);
+    });
+    document.getElementById('scene-caption')?.after(logList);   // homepage only (not the social card)
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selId && !document.querySelector('.console.is-open')) closeLog(); });
 
     // ── Stage rail + caption ──
@@ -893,13 +919,14 @@
     const still = () => { yaw = baseYaw + yawOff; pitch = basePitch + pitchOff; draw(clock); updateHud(clock, 0, true); updateRail(clock); };
     const setPlayLabel = () => {
       if (!playBtn) return;
-      playBtn.textContent = playing ? '❚❚ Pause' : '▶ Play';
-      playBtn.setAttribute('aria-pressed', String(!playing));
+      playBtn.innerHTML = playing ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶</span> Play';
     };
     playBtn?.addEventListener('click', () => {
       playing = !playing; setPlayLabel();
       if (playing) sync(); else { stop(); still(); }
     });
+    document.addEventListener('motionchange', (e) => { playing = !e.detail.off; setPlayLabel(); if (playing) sync(); else { stop(); still(); } });
+    if (motionOff()) playing = false;
     // While paused, dragging still redraws.
     canvas.addEventListener('pointermove', () => { if (!running && dragging) still(); });
 
@@ -1291,7 +1318,7 @@
     },
     // M — places: Atlantic map (Natural Earth coastlines), home base + remote work arcs.
     map(ctx, w, h, p) {
-      const land = window.GEO_LAND || [];
+      const land = window.GEO_LAND || (loadGeo(), []);
       const V = { lon0: -86, lon1: 24, lat0: 31, lat1: 53 }, k = Math.cos((41 * Math.PI) / 180);
       const sx = (w - 40) / ((V.lon1 - V.lon0) * k), sy = (h - 40) / (V.lat1 - V.lat0), s = Math.min(sx, sy);
       const ox = (w - (V.lon1 - V.lon0) * k * s) / 2, oy = (h - (V.lat1 - V.lat0) * s) / 2;
@@ -1756,9 +1783,10 @@
         MINI = false;
         if (!live && kind === 'campus' && progress >= 1) LIVE.campus(ctx, w, h, 4.2);   // still frame of the match
       };
+      let liveRunning = false;
       const liveFrame = (now) => {
-        if (!liveOn) return;
-        if (liveVisible && !document.hidden && geo) {
+        if (!liveOn || !liveVisible || document.hidden || motionOff()) { liveRunning = false; return; }
+        if (geo) {
           const { ctx, w, h } = geo;
           if (!cache) { cache = document.createElement('canvas'); cache.width = canvas.width; cache.height = canvas.height; cache.getContext('2d').drawImage(canvas, 0, 0); }
           ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(cache, 0, 0); ctx.restore();
@@ -1766,15 +1794,19 @@
         }
         requestAnimationFrame(liveFrame);
       };
+      const kick = () => { if (liveOn && !liveRunning && liveVisible && !document.hidden && !motionOff()) { liveRunning = true; requestAnimationFrame(liveFrame); } };
       const startLive = () => {
         if (!live || liveOn) return;
-        liveOn = true; requestAnimationFrame(liveFrame);
-        new IntersectionObserver(([en]) => { liveVisible = en.isIntersecting; }).observe(canvas);
+        liveOn = true;
+        new IntersectionObserver(([en]) => { liveVisible = en.isIntersecting; kick(); }).observe(canvas);
+        document.addEventListener('visibilitychange', kick);
+        document.addEventListener('motionchange', kick);
       };
 
-      render();
-      new ResizeObserver(render).observe(canvas);
-      onTheme.push(render);
+      let drawn = false;
+      const attach = () => { if (drawn) return; drawn = true; new ResizeObserver(render).observe(canvas); onTheme.push(render); };
+      if (isStatic || document.documentElement.hasAttribute('data-og')) { render(); drawn = true; new ResizeObserver(render).observe(canvas); onTheme.push(render); }
+      else whenVisible(canvas, attach, { rootMargin: '400px 0px' });
 
       if (!reduceMotion && !isStatic) {
         whenVisible(canvas, () => {
@@ -1788,6 +1820,7 @@
               else if (live) startLive();
               else if (loop) setTimeout(() => {           // hold, then redraw with a fresh layout
                 if (document.hidden) { document.addEventListener('visibilitychange', play, { once: true }); return; }
+                if (motionOff()) { document.addEventListener('motionchange', play, { once: true }); return; }
                 seed = (seed * 48271) % 9973 + 1; play();
               }, 2600);
             };
@@ -1815,9 +1848,11 @@
     const levels = range(0.2, 0.84, 0.05);
     let fade = reduceMotion || document.documentElement.hasAttribute('data-og') ? 1 : 0, queued = false, lastY = -1;
 
-    const render = () => {
+    let geo = null;
+    const render = (resized) => {
       queued = false;
-      const { ctx, w, h } = setupCanvas(canvas);
+      if (resized === true || !geo) geo = setupCanvas(canvas);
+      const { ctx, w, h } = geo;
       const oy = (reduceMotion ? 0 : window.scrollY) * PARALLAX;
       lastY = window.scrollY;
       ctx.clearRect(0, 0, w, h);
@@ -1844,8 +1879,8 @@
     };
     const queue = () => { if (!queued) { queued = true; requestAnimationFrame(render); } };
 
-    render();
-    window.addEventListener('resize', queue);
+    render(true);
+    window.addEventListener('resize', () => { geo = null; queue(); });
     onTheme.push(render);
     if (!reduceMotion) {
       window.addEventListener('scroll', () => { if (Math.abs(window.scrollY - lastY) > 2) queue(); }, { passive: true });
@@ -1946,5 +1981,6 @@
   };
 
   const boot = () => { readColors(); initBackground(); initScene(); initFigures(); initCalc(); };
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot); else boot();
+  boot();
+  document.fonts?.ready.then(themeChanged);
 })();

@@ -43,13 +43,41 @@ const write = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs
 const fill = (tpl, vars) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => (k in vars ? vars[k] : ''));
 const domainOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
+// Only http(s), mailto, in-page and relative links; anything else (javascript:, data:) becomes "#".
+const safeUrl = (u) => (/^(https?:|mailto:|#|\/|\.{1,2}\/|[\w-]+(?:[./][\w-]+)*\/?(?:[?#].*)?$)/i.test(u) && !/^\s*(javascript|data|vbscript):/i.test(u) ? u : '#');
+// Pixel size of a local PNG/JPEG/WebP/GIF, so images reserve their space (no layout shift).
+function imgSize(src) {
+  const rel = src.replace(/^\//, '');
+  const file = [path.join(ROOT, 'content', rel), path.join(ROOT, rel)].find((f) => fs.existsSync(f));
+  if (!file) return '';
+  const b = fs.readFileSync(file);
+  let w, h;
+  if (b.readUInt32BE(0) === 0x89504e47) { w = b.readUInt32BE(16); h = b.readUInt32BE(20); }
+  else if (b.toString('ascii', 0, 3) === 'GIF') { w = b.readUInt16LE(6); h = b.readUInt16LE(8); }
+  else if (b.toString('ascii', 8, 12) === 'WEBP') {
+    const k = b.toString('ascii', 12, 16);
+    if (k === 'VP8X') { w = 1 + b.readUIntLE(24, 3); h = 1 + b.readUIntLE(27, 3); }
+    else if (k === 'VP8L') { const n = b.readUInt32LE(21); w = 1 + (n & 0x3fff); h = 1 + ((n >> 14) & 0x3fff); }
+    else { w = b.readUInt16LE(26) & 0x3fff; h = b.readUInt16LE(28) & 0x3fff; }
+  } else if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i < b.length - 9;) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1], len = b.readUInt16BE(i + 2);
+      if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) { h = b.readUInt16BE(i + 5); w = b.readUInt16BE(i + 7); break; }
+      i += 2 + len;
+    }
+  }
+  return w && h ? ` width="${w}" height="${h}"` : '';
+}
+
 /* ── Inline markdown ───────────────────────────────────────────── */
 function inline(src) {
   const codes = [];
   let s = src.replace(/`([^`]+)`/g, (_, c) => { codes.push(`<code>${esc(c)}</code>`); return `\u0000${codes.length - 1}\u0000`; });
   s = esc(s);
-  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src2) => `<img src="${src2}" alt="${alt}" loading="lazy">`);
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src2) => `<img src="${safeUrl(src2)}" alt="${alt}"${imgSize(src2.replace(/&amp;/g, '&'))} loading="lazy">`);
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, href) => {
+    href = safeUrl(href);
     const ext = /^https?:\/\//.test(href);
     return `<a href="${href}"${ext ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
   });
@@ -222,7 +250,7 @@ function terminal(title, body) {
   };
   return `<figure class="term">
   <div class="term-bar mono"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span>${esc(title || 'terminal')}</span></div>
-  <pre class="mono">${body.replace(/\n+$/, '').split('\n').map(line).join('\n')}</pre>
+  <pre class="mono" tabindex="0" role="region" aria-label="${esc(title || 'terminal')} output"><code>${body.replace(/\n+$/, '').split('\n').map(line).join('\n')}</code></pre>
 </figure>`;
 }
 
@@ -232,8 +260,8 @@ function codeBlock(meta, code) {
   if (lang === 'terminal') return terminal(title, code);
   const body = highlight(code, lang);
   return `<figure class="codeblock">
-  <div class="codeblock-bar mono"><span>${esc(title || lang || 'code')}</span>${title && lang ? `<span class="codeblock-lang">${esc(lang)}</span>` : ''}<button type="button" class="copy-code" aria-label="Copy code">copy</button></div>
-  <pre><code>${body}</code></pre>
+  <div class="codeblock-bar mono"><span>${esc(title || lang || 'code')}</span>${title && lang ? `<span class="codeblock-lang">${esc(lang)}</span>` : ''}<button type="button" class="copy-code">copy<span class="visually-hidden"> ${esc(title || lang || 'code')}</span></button><span class="copy-status visually-hidden" role="status"></span></div>
+  <pre tabindex="0" role="region" aria-label="${esc(title || lang || 'code')}"><code>${body}</code></pre>
 </figure>`;
 }
 
@@ -243,7 +271,7 @@ function table(rows) {
   const align = cells(rows[1]).map((c) => (/^:-+:$/.test(c) ? 'center' : /-+:$/.test(c) ? 'right' : 'left'));
   const body = rows.slice(2).map(cells);
   const td = (tag, c, i) => `<${tag}${align[i] !== 'left' ? ` style="text-align:${align[i]}"` : ''}>${inline(c)}</${tag}>`;
-  return `<div class="table-wrap"><table><thead><tr>${head.map((c, i) => td('th', c, i)).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c, i) => td('td', c, i)).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table><thead><tr>${head.map((c, i) => td('th', c, i)).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c, i) => td('td', c, i)).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 function container(type, arg, body, ctx) {
@@ -267,10 +295,10 @@ function container(type, arg, body, ctx) {
       const [t0, d0] = body.trim().split('\n').map((s) => s.trim());
       const title = t0 || meta.title || arg, desc = d0 || meta.description || '';
       const art = meta.image
-        ? `<span class="bookmark-art bookmark-media"><img src="/${LINK_DIR_URL}/${meta.image}" alt="" loading="lazy"></span>`
+        ? `<span class="bookmark-art bookmark-media"><img src="/${LINK_DIR_URL}/${meta.image}" alt=""${imgSize(`/${LINK_DIR_URL}/${meta.image}`)} loading="lazy"></span>`
         : `<canvas class="bookmark-art" data-fig="terrain" data-seed="${hash(arg) % 9973 + 1}" data-mini aria-hidden="true"></canvas>`;
-      return `<a class="bookmark${meta.image ? ' has-img' : ''}" href="${esc(arg)}" target="_blank" rel="noopener">
-  <span class="bookmark-text"><b>${inline(esc(title))}</b>${desc ? `<span>${inline(esc(desc))}</span>` : ''}<span class="bookmark-url mono">${esc(domainOf(arg))} ↗</span></span>
+      return `<a class="bookmark${meta.image ? ' has-img' : ''}" href="${esc(/^https?:\/\//i.test(arg) ? arg : '#')}" target="_blank" rel="noopener">
+  <span class="bookmark-text"><b>${esc(title)}</b>${desc ? `<span>${esc(desc)}</span>` : ''}<span class="bookmark-url mono">${esc(domainOf(arg))} ↗</span></span>
   ${art}
 </a>`;
     }
@@ -293,7 +321,7 @@ function container(type, arg, body, ctx) {
     <input type="hidden" name="age" value="${n('age', 25)}">
     <label class="calc-check"><input type="checkbox" name="crash"${o.crash === 'on' ? ' checked' : ''}> Add a −35% crash</label>
   </div>
-  <canvas aria-label="Chart of money paid in versus portfolio value over time"></canvas>
+  <canvas role="img" aria-label="Chart of money paid in versus portfolio value over time"></canvas>
   <dl class="calc-out mono"></dl>
   <figcaption class="mono"><span>FIG. ${String(ctx.fig).padStart(2, '0')}</span>${inline(body.trim() || 'Illustrative only, fixed return, no fees, taxes or inflation. Not financial advice.')}</figcaption>
 </figure>`;
@@ -349,7 +377,7 @@ function render(md, ctx) {
       flush();
       const level = h[1].length + 1, html = inline(h[2]), id = slugify(h[2]);
       if (level === 2) ctx.toc.push({ id, html });
-      out.push(`<h${level} id="${id}"><a class="anchor" href="#${id}" aria-hidden="true">#</a>${html}</h${level}>`);
+      out.push(`<h${level} id="${id}"><a class="anchor" href="#${id}" aria-label="Link to section: ${esc(h[2].replace(/[`*_=[\]]/g, ''))}">#</a>${html}</h${level}>`);
       i++; continue;
     }
     if (/^\*{3,}\s*$/.test(line)) { flush(); out.push('<div class="ornament" aria-hidden="true"><span></span><i>◆</i><span></span></div>'); i++; continue; }
@@ -404,7 +432,7 @@ function render(md, ctx) {
       flush();
       ctx.fig += 1;
       const cap = img[3] || '';
-      out.push(`<figure class="img-fig"><img src="${img[2]}" alt="${esc(img[1])}" loading="lazy"><figcaption class="mono"><span>FIG. ${String(ctx.fig).padStart(2, '0')}</span>${inline(cap)}</figcaption></figure>`);
+      out.push(`<figure class="img-fig"><img src="${esc(safeUrl(img[2]))}" alt="${esc(img[1])}"${imgSize(img[2])} loading="lazy"><figcaption class="mono"><span>FIG. ${String(ctx.fig).padStart(2, '0')}</span>${inline(cap)}</figcaption></figure>`);
       i++; continue;
     }
     // raw HTML
@@ -425,7 +453,7 @@ function render(md, ctx) {
 function markdown(md) {
   const ctx = { fig: 0, toc: [] };
   let html = render(md, ctx);
-  html = html.replace('<!--toc-->', ctx.toc.length
+  html = html.replace('<!--toc-->', () => ctx.toc.length
     ? `<nav class="toc" aria-label="Contents"><p class="mono">Contents</p><ol>${ctx.toc.map((h) => `<li><a href="#${h.id}">${h.html}</a></li>`).join('')}</ol></nav>`
     : '');
   return html;
@@ -483,7 +511,7 @@ const cover = (p, mini = false) => `<canvas data-fig="${p.cover}" data-seed="${p
 const meta = (p) => `${fmtDate(p.date)} · ${p.minutes} min read${p.draft ? ' · <span class="badge">draft</span>' : ''}`;
 const kicker = (p) => `<p class="kicker mono"><span class="cat">${esc(p.category)}</span>${p.tags.length ? ' · ' + p.tags.map(esc).join(' · ') : ''}</p>`;
 
-function feed(posts, root, limit = Infinity, withFilterRow = false) {
+function feed(posts, root, limit = Infinity, withFilterRow = false, hl = 'h3') {
   if (!posts.length) return '<p class="posts-empty">First posts are on the way.</p>';
   const [first, ...rest] = posts.slice(0, limit);
   const url = (p) => `${root}blog/${p.slug}/`;
@@ -491,7 +519,7 @@ function feed(posts, root, limit = Infinity, withFilterRow = false) {
         <li data-cat="${p.cat}"${hidden ? ' class="feature-row" hidden' : ''}><a class="row" href="${url(p)}">
           <div class="row-text">
             ${kicker(p)}
-            <h3 class="row-title"${vt('t', p, !hidden)}>${esc(p.title)}</h3>
+            <${hl} class="row-title"${vt('t', p, !hidden)}>${esc(p.title)}</${hl}>
             ${p.description ? `<p class="row-desc">${esc(p.description)}</p>` : ''}
             <p class="post-meta mono">${meta(p)}</p>
           </div>
@@ -501,7 +529,7 @@ function feed(posts, root, limit = Infinity, withFilterRow = false) {
         <div class="feature-cover"${vt('c', first)}>${cover(first)}</div>
         <div class="feature-text">
           ${kicker(first)}
-          <h3 class="feature-title"${vt('t', first)}>${esc(first.title)}</h3>
+          <${hl} class="feature-title"${vt('t', first)}>${esc(first.title)}</${hl}>
           ${first.description ? `<p class="feature-desc">${esc(first.description)}</p>` : ''}
           <p class="post-meta mono">${meta(first)}</p>
         </div>
@@ -553,10 +581,11 @@ async function fetchLinkPreviews() {
       entry.title = metaTag(html, 'og:title') || attr(html, /<title[^>]*>([^<]+)/i);
       entry.description = metaTag(html, 'og:description') || metaTag(html, 'description');
       let img = metaTag(html, 'og:image') || metaTag(html, 'twitter:image');
-      if (img) {
-        img = new URL(img, res.url).href;
+      if (img) img = new URL(img, res.url).href;
+      if (img && img.startsWith('https://')) {
         const ir = await fetch(img, { headers: UA, signal: AbortSignal.timeout(15000) });
         const type = ir.headers.get('content-type') || '';
+        if (Number(ir.headers.get('content-length') || 0) > 3_000_000) throw new Error('preview image too large');
         const ext = type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : type.includes('gif') ? 'gif' : 'jpg';
         const buf = Buffer.from(await ir.arrayBuffer());
         if (ir.ok && type.startsWith('image/') && buf.length < 3_000_000) {
@@ -678,7 +707,7 @@ function build() {
 
   // Home page: latest posts.
   let home = read(path.join(ROOT, 'index.html'));
-  home = home.replace(/<!-- blog:start -->[\s\S]*?<!-- blog:end -->/, `<!-- blog:start -->\n      ${feed(posts, '', 3)}\n      <!-- blog:end -->`);
+  home = home.replace(/<!-- blog:start -->[\s\S]*?<!-- blog:end -->/, () => `<!-- blog:start -->\n      ${feed(posts, '', 3)}\n      <!-- blog:end -->`);
   home = home.split('https://duel0.github.io/assets/og/site.png').join(ogUrl('site'));
   write(path.join(OUT, 'index.html'), home);
 
@@ -690,6 +719,7 @@ function build() {
     canonical: `${SITE.url}/blog/`,
     ogType: 'website',
     ogImage: ogUrl('site'),
+    current: 'page',
     content: `
     <section class="wrap blog-hero">
       <h1 class="blog-h1">Blog</h1>
@@ -698,7 +728,7 @@ function build() {
     </section>
     <section class="wrap blog-feed">
       ${chips(posts)}
-      ${feed(posts, '../', Infinity, true)}
+      ${feed(posts, '../', Infinity, true, 'h2')}
     </section>`,
   }));
 
@@ -707,7 +737,7 @@ function build() {
     const newer = posts[i - 1], older = posts[i + 1];
     const canonical = `${SITE.url}/blog/${p.slug}/`;
     const share = `<div class="share mono">
-          <button type="button" data-copy-link>Copy link</button>
+          <button type="button" data-copy-link>Copy link</button><span class="copy-status visually-hidden" role="status"></span>
           <a href="https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(canonical)}" target="_blank" rel="noopener">LinkedIn ↗</a>
           <a href="https://x.com/intent/post?url=${encodeURIComponent(canonical)}&amp;text=${encodeURIComponent(p.title)}" target="_blank" rel="noopener">X ↗</a>
         </div>`;
@@ -720,6 +750,7 @@ function build() {
       description: esc(p.description),
       canonical,
       ogType: 'article',
+      current: 'true',
       ogImage: ogUrl(p.slug),
       content: `
     <article class="post">
@@ -783,16 +814,18 @@ if (args.has('--og')) await generateOg(builtPosts);
 
 /* ── Dev server ────────────────────────────────────────────────── */
 if (args.has('--serve')) {
-  const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.xml': 'application/xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
+  const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.xml': 'application/xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.woff2': 'font/woff2', '.json': 'application/json' };
   http.createServer((req, res) => {
-    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let p;
+    try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
     let file = path.join(OUT, p);
-    if (!file.startsWith(OUT)) { res.writeHead(403).end(); return; }
+    const rel = path.relative(OUT, file);
+    if (rel.startsWith('..') || path.isAbsolute(rel)) { res.writeHead(403).end(); return; }
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
     if (!fs.existsSync(file)) { res.writeHead(404, { 'content-type': 'text/plain' }).end('404'); return; }
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
     fs.createReadStream(file).pipe(res);
-  }).listen(8000, () => console.log('serving _site/ on http://localhost:8000 (watching for changes)'));
+  }).listen(8000, '127.0.0.1', () => console.log('serving _site/ on http://localhost:8000 (watching for changes)'));
 
   let timer;
   const rebuild = () => { clearTimeout(timer); timer = setTimeout(() => { try { build(); } catch (e) { console.error(e.message); } }, 120); };

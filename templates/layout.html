@@ -2,7 +2,11 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QPICeWLUjtYmV/OeTerzzcs5V+vlh8p5Cbiz0NYICVg=' 'sha256-W56fsgV3MLwkKk4rh3Hs6YuIHQ70hM8MJ1raT/863FU='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="text-scale" content="scale">
   <title>{{title}}</title>
   <meta name="description" content="{{description}}">
   <meta name="author" content="Francesco Balassone">
@@ -20,9 +24,7 @@
   <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml">
   <link rel="alternate" type="application/rss+xml" title="Francesco Balassone · Blog" href="{{root}}feed.xml">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="{{root}}assets/fonts/jetbrains-mono-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{root}}assets/style.css">
   <script>
     // Arriving through a cross-document view transition: draw covers complete so the morph lands on a finished picture.
@@ -30,6 +32,7 @@
     addEventListener('pagereveal', (e) => { if (e.viewTransition) { document.documentElement.dataset.vt = '1'; quiet(e.viewTransition); } });
     addEventListener('pageswap', (e) => quiet(e.viewTransition));
   </script>
+  <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/feed.xml"}},{"not":{"href_matches":"/assets/*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -43,7 +46,7 @@
       <nav class="nav" aria-label="Primary">
         <a href="{{root}}#research">Research</a>
         <a href="{{root}}#publications">Papers</a>
-        <a href="{{root}}blog/" aria-current="page">Blog</a>
+        <a href="{{root}}blog/" aria-current="{{current}}">Blog</a>
         <a href="{{root}}#about">About</a>
         <a href="{{root}}#contact">Contact</a>
       </nav>
@@ -56,12 +59,12 @@
 
   <footer class="site-footer wrap mono">
     <span>© <span id="year">2026</span> Francesco Balassone <a class="handle" href="https://github.com/duel0" target="_blank" rel="noopener">@duel0</a></span>
-    <span class="footer-hint"><a href="{{root}}feed.xml">RSS</a></span>
+    <span class="footer-hint"><a href="{{root}}feed.xml">RSS</a> · <button type="button" class="motion-toggle" data-motion-toggle>Pause animations</button></span>
     <a href="#top">Back to top ↑</a>
   </footer>
 
   <script src="{{root}}assets/main.js" defer></script>
   <script src="{{root}}assets/graphics.js" defer></script>
-  <script src="{{root}}assets/fx.js" defer></script>
+  <script src="{{root}}assets/fx.js" defer fetchpriority="low"></script>
 </body>
 </html>

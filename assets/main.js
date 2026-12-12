@@ -4,27 +4,7 @@
   const root = document.documentElement;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ── Theme ─────────────────────────────────────────────── */
-  const prefersDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const currentTheme = () => root.dataset.theme || (prefersDark() ? 'dark' : 'light');
-  const applyTheme = () => {
-    const next = currentTheme() === 'dark' ? 'light' : 'dark';
-    root.dataset.theme = next;
-    try { localStorage.setItem('theme', next); } catch (e) { /* storage unavailable */ }
-  };
-  // Circular wipe from the toggle (View Transitions API), falls back to an instant switch.
-  const toggleTheme = () => {
-    if (!document.startViewTransition || reduceMotion) return applyTheme();
-    const b = document.querySelector('.theme-toggle')?.getBoundingClientRect();
-    const x = b ? b.left + b.width / 2 : innerWidth, y = b ? b.top + b.height / 2 : 0;
-    root.style.setProperty('--wipe-x', `${x}px`);
-    root.style.setProperty('--wipe-y', `${y}px`);
-    root.style.setProperty('--wipe-r', `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
-    root.classList.add('theme-wipe');
-    const vt = document.startViewTransition(applyTheme);
-    vt.ready.catch(() => {});
-    vt.finished.catch(() => {}).finally(() => root.classList.remove('theme-wipe'));
-  };
+  /* ── Circular wipe (View Transitions API), shared with fx.js (red alert restore) ── */
   window.__wipe = (fn, x, y) => {             // shared with fx.js (red alert restore)
     if (!document.startViewTransition || reduceMotion) return fn();
     root.style.setProperty('--wipe-x', `${x}px`); root.style.setProperty('--wipe-y', `${y}px`);
@@ -70,14 +50,37 @@
   }
 
   /* ── Blog: copy link / copy code ───────────────────────── */
-  const flash = (btn, text) => { const t = btn.textContent; btn.textContent = text; setTimeout(() => { btn.textContent = t; }, 1400); };
-  document.querySelectorAll('[data-copy-link]').forEach((btn) => btn.addEventListener('click', () => {
-    navigator.clipboard?.writeText(location.href.split('#')[0]).then(() => flash(btn, 'Copied ✓'), () => flash(btn, 'Copy failed'));
-  }));
+  // Swap the visible label briefly and announce the result in the sibling role="status" region.
+  const timers = new WeakMap();
+  const flash = (btn, text) => {
+    const label = btn.firstChild;
+    if (!btn.dataset.label) btn.dataset.label = label.nodeValue;
+    clearTimeout(timers.get(btn));
+    label.nodeValue = text;
+    const status = btn.parentElement.querySelector('.copy-status');
+    if (status) status.textContent = text;
+    timers.set(btn, setTimeout(() => { label.nodeValue = btn.dataset.label; if (status) status.textContent = ''; }, 1600));
+  };
+  const copy = async (btn, text, ok, fail) => {
+    try { await navigator.clipboard.writeText(text); flash(btn, ok); } catch { flash(btn, fail); }
+  };
+  document.querySelectorAll('[data-copy-link]').forEach((btn) => btn.addEventListener('click', () => copy(btn, location.href.split('#')[0], 'Copied ✓', 'Copy failed')));
   document.querySelectorAll('.copy-code').forEach((btn) => btn.addEventListener('click', () => {
-    const code = btn.closest('.codeblock')?.querySelector('code')?.innerText ?? '';
-    navigator.clipboard?.writeText(code).then(() => flash(btn, 'copied'), () => flash(btn, 'failed'));
+    copy(btn, btn.closest('.codeblock')?.querySelector('code')?.innerText ?? '', 'copied', 'copy failed');
   }));
+
+  /* ── Pause animations (WCAG 2.2.2): footer switch, remembered per visitor ── */
+  const motionBtns = document.querySelectorAll('[data-motion-toggle]');
+  const setMotion = (off) => {
+    if (off) root.dataset.motion = 'off'; else delete root.dataset.motion;
+    motionBtns.forEach((b) => { b.textContent = off ? 'Resume animations' : 'Pause animations'; });
+    try { off ? localStorage.setItem('motion', 'off') : localStorage.removeItem('motion'); } catch { /* storage unavailable */ }
+    document.dispatchEvent(new CustomEvent('motionchange', { detail: { off } }));
+  };
+  let motionOff = false;
+  try { motionOff = localStorage.getItem('motion') === 'off'; } catch { /* storage unavailable */ }
+  if (motionOff) setMotion(true);
+  motionBtns.forEach((b) => b.addEventListener('click', () => setMotion(root.dataset.motion !== 'off')));
 
   /* ── Blog: category filter ─────────────────────────────── */
   const chipsEl = document.querySelector('.chips');
