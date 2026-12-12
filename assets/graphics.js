@@ -1512,60 +1512,62 @@
       ctx.globalAlpha = 1;
     },
 
-    // Q — same recipe: four identical plan → tools → observe loops along a timeline; only the model at the centre grows.
-    'same-recipe'(ctx, w, h, p, rnd) {
-      const narrow = w / h < 1.5, N = 4;
-      const x0 = narrow ? w * 0.36 : w * 0.12, x1 = w - (narrow ? 0.09 : 0.12) * w;
-      const step = (x1 - x0) / (N - 1), R = Math.min(step * 0.36, h * 0.2), cy = h * 0.46, ty = cy + R + Math.max(26, h * 0.12);
+    // R — old tools, new hands: an old radar / port-scan sweep, now driven by an agent at its centre.
+    'old-tools'(ctx, w, h, p, rnd) {
+      const narrow = w / h < 1.5;
+      const R = Math.min(h * 0.4, w * (narrow ? 0.3 : 0.26)), cx = narrow ? w * 0.6 : w * 0.5, cy = h * 0.5;
       const k = (a, b) => clamp((p - a) / (b - a), 0, 1);
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      // timeline with ticks
-      ctx.strokeStyle = C.ink3; ctx.lineWidth = 1; ctx.globalAlpha = 0.7;
-      ctx.beginPath(); ctx.moveTo(x0 - step * 0.45, ty); ctx.lineTo(x0 - step * 0.45 + (x1 - x0 + step * 0.9) * k(0, 0.3), ty); ctx.stroke();
-      for (let i = 0; i < N; i++) {
-        const cx = x0 + step * i, a = k(0.08 + i * 0.16, 0.36 + i * 0.16);
-        if (a <= 0) continue;
-        const last = i === N - 1, dim = last ? 1 : 0.5 + i * 0.1;
-        ctx.globalAlpha = 0.7; ctx.strokeStyle = C.ink3; ctx.beginPath(); ctx.moveTo(cx, ty - 5); ctx.lineTo(cx, ty + 5); ctx.stroke();
-        ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(cx, ty - 7); ctx.lineTo(cx, cy + R + 8); ctx.stroke(); ctx.setLineDash([]);
-        // the loop: an arrowed ring through three stations (plan, tools, observe), identical every time
-        const st = [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6];
-        ctx.strokeStyle = C.ink; ctx.lineWidth = 1.3; ctx.globalAlpha = dim;
-        for (let j = 0; j < 3; j++) {
-          const s0 = st[j] + 0.32, s1 = s0 + ((2 * Math.PI) / 3 - 0.64) * a;
-          ctx.beginPath(); ctx.arc(cx, cy, R, s0, s1); ctx.stroke();
-          if (a >= 1) {                                                    // arrowhead at the end of each arc
-            const ex = cx + Math.cos(s1) * R, ey = cy + Math.sin(s1) * R, t = s1 + Math.PI / 2;
-            ctx.beginPath(); ctx.moveTo(ex + Math.cos(t) * 5, ey + Math.sin(t) * 5);
-            ctx.lineTo(ex + Math.cos(t + 2.5) * 5, ey + Math.sin(t + 2.5) * 5); ctx.lineTo(ex + Math.cos(t - 2.5) * 5, ey + Math.sin(t - 2.5) * 5); ctx.closePath();
-            ctx.fillStyle = C.ink; ctx.fill();
-          }
+      ctx.lineCap = 'round';
+      // quiet the background inside the scope
+      ctx.globalAlpha = 0.85 * k(0, 0.3); ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(cx, cy, R + 14, 0, Math.PI * 2); ctx.fill();
+      // range rings and axes
+      const rings = k(0, 0.35);
+      ctx.strokeStyle = C.ink3; ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) { ctx.globalAlpha = (i === 4 ? 0.8 : 0.35) * rings; ctx.beginPath(); ctx.arc(cx, cy, (R * i) / 4, 0, Math.PI * 2 * rings); ctx.stroke(); }
+      ctx.globalAlpha = 0.3 * rings; ctx.setLineDash([2, 5]);
+      ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke(); ctx.setLineDash([]);
+      // bezel ticks every 5 degrees, longer every 30
+      ctx.globalAlpha = 0.6 * rings;
+      for (let d = 0; d < 360; d += 5) {
+        const a = (d * Math.PI) / 180, l = d % 30 === 0 ? 9 : 4;
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * (R + 4), cy + Math.sin(a) * (R + 4)); ctx.lineTo(cx + Math.cos(a) * (R + 4 + l), cy + Math.sin(a) * (R + 4 + l)); ctx.stroke();
+      }
+      // hosts on the scope: older ones dim, freshly swept ones bright
+      const sweepEnd = -Math.PI / 2 + Math.PI * 2 * 0.78 * ease(k(0.25, 0.9));     // the beam's current angle
+      const hosts = Array.from({ length: 26 }, () => { const a = rnd() * Math.PI * 2, r = R * (0.18 + rnd() * 0.76); return { a, r, x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, sq: rnd() < 0.5 }; });
+      const norm = (a) => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      hosts.forEach((hst) => {
+        const behind = norm(sweepEnd - hst.a), seen = behind < Math.PI * 2 * 0.78 * ease(k(0.25, 0.9));
+        if (!seen) return;
+        const fresh = 1 - behind / (Math.PI * 2);
+        ctx.globalAlpha = 0.35 + 0.6 * fresh; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.1;
+        ctx.beginPath(); if (hst.sq) ctx.rect(hst.x - 3, hst.y - 3, 6, 6); else ctx.arc(hst.x, hst.y, 3, 0, Math.PI * 2); ctx.stroke();
+      });
+      // the sweep: a fading wedge behind the beam
+      if (p > 0.25) {
+        for (let i = 0; i < 28; i++) {
+          const a = sweepEnd - i * 0.022;
+          ctx.globalAlpha = 0.5 * (1 - i / 28); ctx.strokeStyle = C.ink2; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke();
         }
-        // stations: plan (square), tools (wrench-ish diamond), observe (ring); tools turn red on the last loop
-        st.forEach((ang, j) => {
-          const sx = cx + Math.cos(ang) * R, sy = cy + Math.sin(ang) * R, z = Math.max(4, R * 0.13);
-          ctx.globalAlpha = 1; ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(sx, sy, z * 1.5, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = dim * a; ctx.lineWidth = 1.3; ctx.strokeStyle = j === 1 && last ? C.accent : C.ink;
-          ctx.beginPath();
-          if (j === 0) ctx.rect(sx - z, sy - z, 2 * z, 2 * z);
-          else if (j === 1) { ctx.moveTo(sx, sy - z * 1.2); ctx.lineTo(sx + z * 1.2, sy); ctx.lineTo(sx, sy + z * 1.2); ctx.lineTo(sx - z * 1.2, sy); ctx.closePath(); }
-          else ctx.arc(sx, sy, z, 0, Math.PI * 2);
-          ctx.stroke();
-        });
-        // the model at the centre: the only thing that grows
-        const g = [0.16, 0.26, 0.4, 0.62][i] * R * ease(k(0.2 + i * 0.16, 0.5 + i * 0.16));
-        if (g > 0) {
-          const col = last ? C.accent : C.blue;
-          if (last) for (let r = 1; r <= 3; r++) { ctx.globalAlpha = 0.28 / r; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, g + r * 7, 0, Math.PI * 2); ctx.stroke(); }
-          ctx.globalAlpha = last ? 0.3 : 0.18; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, g, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = dim; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.stroke();
-          ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.8, g * 0.16), 0, Math.PI * 2); ctx.fill();
-        }
-        // dotted "copy" link to the next loop: same design carried forward
-        if (i < N - 1 && a >= 1) {
-          ctx.globalAlpha = 0.45; ctx.strokeStyle = C.ink3; ctx.lineWidth = 1; ctx.setLineDash([2, 5]);
-          ctx.beginPath(); ctx.moveTo(cx + R + 12, cy); ctx.lineTo(cx + step - R - 12, cy); ctx.stroke(); ctx.setLineDash([]);
-        }
+        ctx.globalAlpha = 0.95; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(sweepEnd) * R, cy + Math.sin(sweepEnd) * R); ctx.stroke();
+      }
+      // the new hands: red links from the agent to the targets it picked, and the agent itself
+      const picks = hosts.filter((hh, i) => i % 6 === 1).slice(0, 4), lk = k(0.6, 0.95);
+      picks.forEach((hst, i) => {
+        const t = clamp(lk * 1.6 - i * 0.2, 0, 1); if (!t) return;
+        ctx.globalAlpha = 0.85; ctx.strokeStyle = C.accent; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + (hst.x - cx) * t, cy + (hst.y - cy) * t); ctx.stroke(); ctx.setLineDash([]);
+        if (t >= 1) { ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(hst.x, hst.y, 7, 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(hst.x, hst.y, 2.2, 0, Math.PI * 2); ctx.fill(); }
+      });
+      const g = ease(k(0.45, 0.8));
+      if (g > 0) {
+        for (let r = 1; r <= 3; r++) { ctx.globalAlpha = (0.35 / r) * g; ctx.strokeStyle = C.accent; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, 10 + r * 9, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.globalAlpha = 1; ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.3 * g; ctx.fillStyle = C.accent; ctx.fill();
+        ctx.globalAlpha = g; ctx.strokeStyle = C.accent; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(cx, cy, 3.4, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
     },
