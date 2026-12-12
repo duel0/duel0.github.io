@@ -1482,3 +1482,13 @@ h1, h2, h3, .section-title, .feature-title, .row-title, .pub-title, .contact-lin
 .scene-logs button { font: inherit; color: var(--ink-2); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; min-block-size: 24px; cursor: pointer; }
 .scene-logs button:hover, .scene-logs button:focus-visible { color: var(--ink); border-color: var(--ink-3); }
 @media (max-width: 600px) { .gen-fig.data-fig canvas { aspect-ratio: 4 / 3; } }
+/* Post references (auto-generated from the post's external links) */
+.references { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); }
+.prose .references h2 { counter-increment: none; border-top: 0; padding-top: 0; font: 400 0.75rem/1.4 var(--mono) !important; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 14px !important; }
+.prose .references h2::before { content: none; }
+.references ol { margin: 0; padding-left: 1.6em; font-size: 0.875rem; line-height: 1.5; color: var(--ink-2); }
+.references li { margin: 0 0 8px; padding-left: 4px; overflow-wrap: anywhere; }
+.references li::marker { font: 0.75rem var(--mono); color: var(--ink-3); }
+.references a { color: var(--ink-2); text-decoration-color: var(--line); }
+.references a:hover { color: var(--accent); }
+.ref-domain { margin-left: 6px; font-size: 0.6875rem; color: var(--ink-3); }

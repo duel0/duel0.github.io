@@ -461,6 +461,15 @@ function markdown(md) {
   html = html.replace('<!--toc-->', () => ctx.toc.length
     ? `<nav class="toc" aria-label="Contents"><p class="mono">Contents</p><ol>${ctx.toc.map((h) => `<li><a href="#${h.id}">${h.html}</a></li>`).join('')}</ol></nav>`
     : '');
+  // References: every external link in the post, listed once at the bottom in order of first appearance.
+  const refs = new Map();
+  for (const m of html.matchAll(/<a href="(https?:\/\/[^"]+)" target="_blank" rel="noopener">([\s\S]*?)<\/a>/g)) {
+    if (!refs.has(m[1])) refs.set(m[1], m[2].replace(/<[^>]+>/g, '').trim());
+  }
+  if (refs.size) {
+    html += `\n<section class="references" aria-labelledby="references"><h2 id="references">References</h2><ol>${[...refs].map(([url, text]) =>
+      `<li><a href="${url}" target="_blank" rel="noopener">${TITLES[url.replace(/&amp;/g, '&')] ? esc(TITLES[url.replace(/&amp;/g, '&')]) : text}</a> <span class="ref-domain mono">${esc(domainOf(url.replace(/&amp;/g, '&')))}</span></li>`).join('')}</ol></section>`;
+  }
   return html;
 }
 
@@ -562,7 +571,38 @@ function chips(posts) {
 const LINK_DIR = path.join(ROOT, 'content', 'media', 'links');
 const LINK_DIR_URL = 'media/links';
 const LINK_MANIFEST = path.join(LINK_DIR, 'manifest.json');
+// Page titles for the auto-generated References list (fetched once, committed, used offline).
+const TITLE_CACHE = path.join(LINK_DIR, 'titles.json');
+const TITLES = fs.existsSync(TITLE_CACHE) ? JSON.parse(fs.readFileSync(TITLE_CACHE, 'utf8')) : {};
 let LINKS = fs.existsSync(LINK_MANIFEST) ? JSON.parse(fs.readFileSync(LINK_MANIFEST, 'utf8')) : {};
+
+async function fetchRefTitles() {
+  const dirs = [POSTS_DIR, path.join(ROOT, 'content', 'drafts')].filter((d) => fs.existsSync(d));
+  const urls = new Set();
+  for (const d of dirs) for (const f of fs.readdirSync(d)) if (f.endsWith('.md')) {
+    for (const m of fs.readFileSync(path.join(d, f), 'utf8').matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)) urls.add(m[1]);
+  }
+  const todo = [...urls].filter((u) => !(u in TITLES));
+  if (!todo.length) return;
+  const UA = { 'user-agent': 'Mozilla/5.0 (compatible; duel0-site-build/1.0; +https://duel0.github.io)' };
+  const decode = (t) => t.replace(/&amp;/g, '&').replace(/&#0?39;|&#x27;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#8211;|&ndash;/g, '–').replace(/&#8217;|&rsquo;/g, '’').replace(/\s+/g, ' ').trim();
+  for (const url of todo) {
+    let title = '';
+    try {
+      const res = await fetch(url, { headers: UA, redirect: 'follow', signal: AbortSignal.timeout(12000) });
+      if (res.ok && (res.headers.get('content-type') || '').includes('html')) {
+        const html = (await res.text()).slice(0, 300000);
+        const og = html.match(/<meta[^>]+property=["']og:title["'][^>]*content=["']([^"']+)/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*property=["']og:title["']/i);
+        const t = html.match(/<title[^>]*>([^<]+)/i);
+        title = decode((og || t || [])[1] || '').replace(/^GitHub - ([^:]+):.*$/, '$1').split(/ \| | – (?=[A-Z][\w ]{0,30}$)/)[0].trim().slice(0, 200);
+      }
+    } catch { /* offline or blocked: keep the link text */ }
+    TITLES[url] = title;
+    console.log(`refs: ${url} → ${title || '(link text)'}`);
+  }
+  fs.mkdirSync(LINK_DIR, { recursive: true });
+  fs.writeFileSync(TITLE_CACHE, JSON.stringify(TITLES, null, 2));
+}
 
 async function fetchLinkPreviews() {
   const dirs = [POSTS_DIR, path.join(ROOT, 'content', 'drafts')].filter((d) => fs.existsSync(d));
@@ -813,7 +853,7 @@ ${p.html}
   return posts;
 }
 
-if (!args.has('--offline')) await fetchLinkPreviews();
+if (!args.has('--offline')) { await fetchLinkPreviews(); await fetchRefTitles(); }
 const builtPosts = build();
 if (args.has('--og')) await generateOg(builtPosts);
 

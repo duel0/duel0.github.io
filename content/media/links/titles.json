@@ -1,0 +1,23 @@
+{
+  "https://github.com/duel0": "duel0 - Overview",
+  "https://arxiv.org/abs/2606.07158": "Synthetic APTs: the Collapse of TTP-Based Attribution",
+  "https://arxiv.org/abs/2510.17521": "Cybersecurity AI: Evaluating Agentic Cybersecurity in Attack/Defense CTFs",
+  "https://arxiv.org/abs/2604.24184": "Dynamic Cyber Ranges",
+  "https://arxiv.org/abs/2504.06017": "CAI: An Open, Bug Bounty-Ready Cybersecurity AI",
+  "https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/": "What defenders need to know about ARTEX, the agentic AI framework threat actors abuse",
+  "https://unit42.paloaltonetworks.com/cairn-framework-ai-autonomous-attacks/": "Attackers Use Autonomous AI to Target Semiconductor, Defense and Civil Society Sectors",
+  "https://www.ic3.gov/CSA/2026/261113.pdf": "Threat Overview of ARTEX Autonomous Penetration Testing Framework (FBI FLASH-20261113-001)",
+  "https://arxiv.org/abs/2308.06782": "PentestGPT: An LLM-empowered Automatic Penetration Testing Tool",
+  "https://blog.checkpoint.com/executive-insights/hexstrike-ai-when-llms-meet-zero-day-exploitation/": "Hexstrike-AI: LLM Orchestration Driving Real-World Zero-Day Exploits",
+  "https://cdn.sanity.io/files/ch6z6vqj/production/7182ebc95584bf3893801d20bc7268eb506e415b.pdf": "Mapping the Dark Forest: A Cross-Framework Analysis of Agentic Offensive Frameworks (TrendAI Research)",
+  "https://offsecharnesses.ai/": "Offsec Harness Index",
+  "https://arxiv.org/abs/2607.13085": "Baselines Before Architecture: Evaluating Coding Agents for Autonomous Penetration Testing",
+  "https://arxiv.org/abs/2604.05719": "Hackers or Hallucinators? A Comprehensive Analysis of LLM-Based Automated Penetration Testing",
+  "https://www.aisi.gov.uk/blog/kimi-k3-1-pro-performs-comparably-to-claude-mythos-5-on-our-new-cyber-ranges": "Kimi K3.1 Pro performs comparably to Claude Mythos 5 on our new cyber ranges",
+  "https://labs.cloudsecurityalliance.org/research/csa-research-note-crafty-falcon-autonomous-offensive-ai-fram/": "Crafty Falcon: Weaponized Pentest Agents Hit the Financial Sector",
+  "https://www.rstcloud.com/hunting-ai-harnesses-cairn-artex-pentagi/": "Cairn, ARTEX & PentAGI: Hunting Exposed AI Harnesses",
+  "https://threatdefence.com/article/artex-agentic-attack-framework-detection-hunting": "ARTEX AI Attack Framework: Detection, IOCs and Hunting",
+  "https://github.com/ThreatDefence/agentic-attack-detections": "ThreatDefence/agentic-attack-detections",
+  "https://arxiv.org/abs/2609.26555": "Rouxii: Exploiting Honeypots with Deception-Aware AI Pentesters",
+  "https://arxiv.org/abs/2607.26998": "AgentSnare: Learning to Delay, Divert, and Defuse Autonomous Web Penetration Agents"
+}
