@@ -1512,6 +1512,64 @@
       ctx.globalAlpha = 1;
     },
 
+    // Q — same recipe: four identical plan → tools → observe loops along a timeline; only the model at the centre grows.
+    'same-recipe'(ctx, w, h, p, rnd) {
+      const narrow = w / h < 1.5, N = 4;
+      const x0 = narrow ? w * 0.36 : w * 0.12, x1 = w - (narrow ? 0.09 : 0.12) * w;
+      const step = (x1 - x0) / (N - 1), R = Math.min(step * 0.36, h * 0.2), cy = h * 0.46, ty = cy + R + Math.max(26, h * 0.12);
+      const k = (a, b) => clamp((p - a) / (b - a), 0, 1);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      // timeline with ticks
+      ctx.strokeStyle = C.ink3; ctx.lineWidth = 1; ctx.globalAlpha = 0.7;
+      ctx.beginPath(); ctx.moveTo(x0 - step * 0.45, ty); ctx.lineTo(x0 - step * 0.45 + (x1 - x0 + step * 0.9) * k(0, 0.3), ty); ctx.stroke();
+      for (let i = 0; i < N; i++) {
+        const cx = x0 + step * i, a = k(0.08 + i * 0.16, 0.36 + i * 0.16);
+        if (a <= 0) continue;
+        const last = i === N - 1, dim = last ? 1 : 0.5 + i * 0.1;
+        ctx.globalAlpha = 0.7; ctx.strokeStyle = C.ink3; ctx.beginPath(); ctx.moveTo(cx, ty - 5); ctx.lineTo(cx, ty + 5); ctx.stroke();
+        ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(cx, ty - 7); ctx.lineTo(cx, cy + R + 8); ctx.stroke(); ctx.setLineDash([]);
+        // the loop: an arrowed ring through three stations (plan, tools, observe), identical every time
+        const st = [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6];
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 1.3; ctx.globalAlpha = dim;
+        for (let j = 0; j < 3; j++) {
+          const s0 = st[j] + 0.32, s1 = s0 + ((2 * Math.PI) / 3 - 0.64) * a;
+          ctx.beginPath(); ctx.arc(cx, cy, R, s0, s1); ctx.stroke();
+          if (a >= 1) {                                                    // arrowhead at the end of each arc
+            const ex = cx + Math.cos(s1) * R, ey = cy + Math.sin(s1) * R, t = s1 + Math.PI / 2;
+            ctx.beginPath(); ctx.moveTo(ex + Math.cos(t) * 5, ey + Math.sin(t) * 5);
+            ctx.lineTo(ex + Math.cos(t + 2.5) * 5, ey + Math.sin(t + 2.5) * 5); ctx.lineTo(ex + Math.cos(t - 2.5) * 5, ey + Math.sin(t - 2.5) * 5); ctx.closePath();
+            ctx.fillStyle = C.ink; ctx.fill();
+          }
+        }
+        // stations: plan (square), tools (wrench-ish diamond), observe (ring); tools turn red on the last loop
+        st.forEach((ang, j) => {
+          const sx = cx + Math.cos(ang) * R, sy = cy + Math.sin(ang) * R, z = Math.max(4, R * 0.13);
+          ctx.globalAlpha = 1; ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(sx, sy, z * 1.5, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = dim * a; ctx.lineWidth = 1.3; ctx.strokeStyle = j === 1 && last ? C.accent : C.ink;
+          ctx.beginPath();
+          if (j === 0) ctx.rect(sx - z, sy - z, 2 * z, 2 * z);
+          else if (j === 1) { ctx.moveTo(sx, sy - z * 1.2); ctx.lineTo(sx + z * 1.2, sy); ctx.lineTo(sx, sy + z * 1.2); ctx.lineTo(sx - z * 1.2, sy); ctx.closePath(); }
+          else ctx.arc(sx, sy, z, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        // the model at the centre: the only thing that grows
+        const g = [0.16, 0.26, 0.4, 0.62][i] * R * ease(k(0.2 + i * 0.16, 0.5 + i * 0.16));
+        if (g > 0) {
+          const col = last ? C.accent : C.blue;
+          if (last) for (let r = 1; r <= 3; r++) { ctx.globalAlpha = 0.28 / r; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, g + r * 7, 0, Math.PI * 2); ctx.stroke(); }
+          ctx.globalAlpha = last ? 0.3 : 0.18; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, g, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = dim; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.stroke();
+          ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.8, g * 0.16), 0, Math.PI * 2); ctx.fill();
+        }
+        // dotted "copy" link to the next loop: same design carried forward
+        if (i < N - 1 && a >= 1) {
+          ctx.globalAlpha = 0.45; ctx.strokeStyle = C.ink3; ctx.lineWidth = 1; ctx.setLineDash([2, 5]);
+          ctx.beginPath(); ctx.moveTo(cx + R + 12, cy); ctx.lineTo(cx + step - R - 12, cy); ctx.stroke(); ctx.setLineDash([]);
+        }
+      }
+      ctx.globalAlpha = 1;
+    },
+
     // O — compound growth as coin stacks: paid-in (blue) vs growth (red), one drawdown.
     compound(ctx, w, h, p, rnd) {
       const Y = 40, step = 5, crashAt = 10 + 5 * Math.floor(rnd() * 3), stacks = [], years = [];
