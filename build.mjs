@@ -657,7 +657,7 @@ async function generateOg(posts) {
   const tplHash = hash(tpl + read(path.join(ROOT, 'assets', 'graphics.js')) + read(path.join(ROOT, 'assets', 'style.css'))).toString(36);   // redraw when the figures change
   const cards = [
     { key: 'site', kicker: 'AI Security Research Lead · CYBER RANGES', title: 'Teaching machines to <em>attack</em>, so we learn how to <em class="def">defend</em><span class="h1-cursor"></span>', desc: 'Offensive & defensive AI agents, adversary emulation, cyber ranges.', fig: 'network', seed: 11, url: 'duel0.github.io' },
-    ...posts.filter((p) => !p.draft || INCLUDE_DRAFTS).map((p) => ({ key: p.slug, kicker: [p.category, ...p.tags].join(' · '), title: esc(p.title), desc: esc(p.description), fig: p.cover, seed: p.seed, url: `duel0.github.io/blog/${p.slug}` })),
+    ...posts.filter((p) => !p.draft || INCLUDE_DRAFTS).map((p) => ({ key: p.slug, kicker: [p.category, ...p.tags.slice(0, 2)].join(' · '), title: esc(p.title), desc: esc(p.description.split(/(?<=\.)\s/)[0]), fig: p.cover, seed: p.seed, url: `duel0.github.io/blog/${p.slug}` })),
   ];
   const os = await import('node:os');
   const srcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'og-src-'));   // outside _site: a dev-server rebuild can't wipe it
@@ -678,7 +678,7 @@ async function generateOg(posts) {
       try {
         fs.rmSync(png, { force: true });
         execFileSync(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
-          `--user-data-dir=${profile}`, '--force-device-scale-factor=1', '--window-size=1200,630', '--virtual-time-budget=5000',
+          `--user-data-dir=${profile}`, '--force-device-scale-factor=2', '--window-size=1200,630', '--virtual-time-budget=5000',
           `--screenshot=${png}`, `file://${html}`], { stdio: process.env.OG_DEBUG ? 'inherit' : 'ignore', timeout: 60000 });
       } catch (e) { /* retry */ } finally { fs.rmSync(profile, { recursive: true, force: true }); }
       if (fs.existsSync(png)) break;
