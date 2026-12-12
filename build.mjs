@@ -26,7 +26,8 @@ const SITE = {
   description: 'Notes on offensive AI, autonomous agents, cyber ranges and CTFs, and everything that comes to my mind.',
 };
 const COVER_STYLES = ['adversary', 'network', 'signal', 'offense', 'evaluation', 'terrain'];   // auto-picked
-const EXTRA_COVERS = ['compound', 'paper-product', 'old-tools'];                                                              // opt-in via cover:
+const EXTRA_COVERS = ['compound', 'paper-product', 'old-tools'];
+const DATA_FIGS = ['attack-years', 'harness-model', 'aof-timeline'];                          // charts for ::: figure                                                              // opt-in via cover:
 
 const args = new Set(process.argv.slice(2));
 const INCLUDE_DRAFTS = args.has('--drafts');
@@ -303,9 +304,13 @@ function container(type, arg, body, ctx) {
 </a>`;
     }
     case 'figure': {
-      const style = COVER_STYLES.includes(arg.split(/\s+/)[0]) ? arg.split(/\s+/)[0] : 'adversary';
+      const name = arg.split(/\s+/)[0];
+      const chart = DATA_FIGS.includes(name);
+      const style = chart || COVER_STYLES.includes(name) ? name : 'adversary';
       ctx.fig += 1;
-      return `<figure class="gen-fig"><canvas data-fig="${style}" data-seed="${hash(body + style) % 9973 + 1}" aria-hidden="true"></canvas><figcaption class="mono"><span>FIG. ${String(ctx.fig).padStart(2, '0')}</span>${inline(body.trim())}</figcaption></figure>`;
+      // data charts are images with a text alternative; decorative figures stay hidden from assistive tech
+      const a11y = chart ? `role="img" aria-label="${esc(body.trim().replace(/[*_`]/g, ''))}"` : 'aria-hidden="true"';
+      return `<figure class="gen-fig${chart ? ' data-fig' : ''}"><canvas data-fig="${style}" data-seed="${hash(body + style) % 9973 + 1}" ${a11y}></canvas><figcaption class="mono"><span>FIG. ${String(ctx.fig).padStart(2, '0')}</span>${inline(body.trim())}</figcaption></figure>`;
     }
     case 'calculator': {
       const o = Object.fromEntries(arg.split(/\s+/).filter(Boolean).map((kv) => kv.split('=')));

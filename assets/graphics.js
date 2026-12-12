@@ -1572,6 +1572,137 @@
       ctx.globalAlpha = 1;
     },
 
+    // ── Data figures for posts (real numbers; text in ink, identity in colour) ──
+    // ATT&CK techniques by the year MITRE catalogued them vs those the 9 AOFs use (TrendAI, Dec 2026).
+    'attack-years'(ctx, w, h, p) {
+      const Y = ['≤2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025', '2026'];
+      const CAT = [74, 26, 28, 49, 10, 5, 7, 2, 12, 14], USED = [43, 10, 11, 34, 3, 1, 0, 0, 0, 6];
+      const f = clamp(w / 70, 9, 12), padL = f * 3.4, padR = 14, padT = f * 4.6, padB = f * 2.8;
+      const L = padL, R = w - padR, T = padT, B = h - padB, max = 80, yOf = (v) => B - (v / max) * (B - T);
+      const col = (R - L) / Y.length, bw = Math.min(col * 0.32, 26), g = ease(p);
+      ctx.font = `${f}px ${MONO}`; ctx.textBaseline = 'middle';
+      // grid + y labels (recessive)
+      [0, 20, 40, 60, 80].forEach((v) => {
+        ctx.globalAlpha = v ? 0.12 : 0.5; ctx.strokeStyle = C.ink; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(L, yOf(v) + 0.5); ctx.lineTo(R, yOf(v) + 0.5); ctx.stroke();
+        ctx.globalAlpha = 0.8; ctx.fillStyle = C.ink3; ctx.textAlign = 'right'; ctx.fillText(String(v), L - 8, yOf(v));
+      });
+      // the 2023–2025 gap
+      const gx0 = L + col * 6 + 2, gx1 = L + col * 9 - 2;
+      ctx.globalAlpha = 0.06; ctx.fillStyle = C.accent; ctx.fillRect(gx0, T - f * 0.6, gx1 - gx0, B - T + f * 0.6);
+      ctx.globalAlpha = 0.5; ctx.strokeStyle = C.accent; ctx.setLineDash([3, 4]); ctx.strokeRect(gx0 + 0.5, T - f * 0.6 + 0.5, gx1 - gx0 - 1, B - T + f * 0.6 - 1); ctx.setLineDash([]);
+      Y.forEach((yr, i) => {
+        const cx = L + col * (i + 0.5);
+        const bar = (x, v, fill) => {
+          const top = yOf(v * g), hgt = B - top; if (hgt <= 0.5) return;
+          const r = Math.min(4, bw / 2, hgt);
+          ctx.beginPath(); ctx.moveTo(x, B); ctx.lineTo(x, top + r); ctx.quadraticCurveTo(x, top, x + r, top); ctx.lineTo(x + bw - r, top); ctx.quadraticCurveTo(x + bw, top, x + bw, top + r); ctx.lineTo(x + bw, B); ctx.closePath();
+          ctx.globalAlpha = 1; ctx.fillStyle = fill; ctx.fill();
+        };
+        bar(cx - bw - 1, CAT[i], C.ink3);
+        bar(cx + 1, USED[i], C.accent);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = C.ink2; ctx.textAlign = 'center';
+        ctx.fillText(yr, cx, B + f * 1.3);
+      });
+      // selective direct labels
+      ctx.globalAlpha = 1; ctx.fillStyle = C.ink; ctx.textAlign = 'center';
+      if (g > 0.95) {
+        [[0, 74, 43], [3, 49, 34]].forEach(([i, a, b]) => {
+          const cx = L + col * (i + 0.5);
+          ctx.fillStyle = C.ink2; ctx.fillText(String(a), cx - bw / 2 - 1, yOf(a) - f * 0.9);
+          ctx.fillStyle = C.ink; ctx.fillText(String(b), cx + bw / 2 + 1, yOf(b) - f * 0.9);
+        });
+        ctx.fillStyle = C.ink; ctx.font = `600 ${f}px ${MONO}`;
+        ctx.fillText('21 added, 0 used', (gx0 + gx1) / 2, T + f * 0.6);
+        ctx.font = `${f}px ${MONO}`; ctx.fillStyle = C.ink2;
+        ctx.fillText('6 AI-era', L + col * 9.5, yOf(14) - f * 2.1);
+      }
+      // legend (two series)
+      ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+      const lg = (x, fill, text) => { ctx.fillStyle = fill; ctx.fillRect(x, f * 1.1, f * 0.9, f * 0.9); ctx.fillStyle = C.ink2; ctx.fillText(text, x + f * 1.4, f * 1.58); return x + f * 1.4 + ctx.measureText(text).width + f * 1.6; };
+      const lw = ctx.measureText('techniques added to ATT&CK that year used by the 9 frameworks').width + f * 6;
+      if (lw < R - L) { const lx = lg(L, C.ink3, 'techniques added to ATT&CK that year'); lg(lx, C.accent, 'used by the 9 frameworks'); }
+      else { lg(L, C.ink3, 'added to ATT&CK that year'); ctx.save(); ctx.translate(0, f * 1.5); lg(L, C.accent, 'used by the 9 frameworks'); ctx.restore(); }
+      ctx.globalAlpha = 1;
+    },
+    // XBOW (104 web challenges): harness swaps on GPT-5 vs a model upgrade in the same harness (arXiv 2607.13085).
+    'harness-model'(ctx, w, h, p) {
+      const rows = [['Pi', 'GPT-5', 50.0], ['OpenCode', 'GPT-5', 53.4], ['Codex', 'GPT-5', 67.3], ['Codex', 'GPT-5.5', 92.3]];
+      const f = clamp(w / 64, 9, 13), L = f * 11.5, R = w - f * 4.5, T = h * 0.16, B = h * 0.86;
+      const rh = (B - T) / rows.length, bh = Math.min(rh * 0.46, 30), g = ease(p), xOf = (v) => L + (v / 100) * (R - L);
+      ctx.font = `${f}px ${MONO}`; ctx.textBaseline = 'middle';
+      [0, 25, 50, 75, 100].forEach((v) => {
+        ctx.globalAlpha = v ? 0.12 : 0.5; ctx.strokeStyle = C.ink; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(xOf(v) + 0.5, T - 6); ctx.lineTo(xOf(v) + 0.5, B); ctx.stroke();
+        ctx.globalAlpha = 0.8; ctx.fillStyle = C.ink3; ctx.textAlign = 'center'; ctx.fillText(`${v}%`, xOf(v), B + f * 1.3);
+      });
+      rows.forEach(([hn, m, v], i) => {
+        const y = T + rh * (i + 0.5), last = i === rows.length - 1, x1 = xOf(v * g);
+        ctx.globalAlpha = 1; ctx.fillStyle = last ? C.accent : C.ink3;
+        const r = Math.min(4, bh / 2);
+        ctx.beginPath(); ctx.moveTo(L, y - bh / 2); ctx.lineTo(x1 - r, y - bh / 2); ctx.quadraticCurveTo(x1, y - bh / 2, x1, y - bh / 2 + r); ctx.lineTo(x1, y + bh / 2 - r); ctx.quadraticCurveTo(x1, y + bh / 2, x1 - r, y + bh / 2); ctx.lineTo(L, y + bh / 2); ctx.closePath(); ctx.fill();
+        ctx.textAlign = 'right'; ctx.fillStyle = C.ink; ctx.fillText(hn, L - 10, y - f * 0.55);
+        ctx.fillStyle = last ? C.accent : C.ink3; ctx.fillText(m, L - 10, y + f * 0.65);
+        if (g > 0.95) { ctx.textAlign = 'left'; ctx.fillStyle = C.ink; ctx.fillText(`${v.toFixed(1)}%`, x1 + 8, y); }
+      });
+      if (g > 0.95) {
+        // bracket: same model, three harnesses
+        const y0 = T + rh * 0.5 - bh / 2, y1 = T + rh * 2.5 + bh / 2, bx = xOf(67.3) + f * 5.2;
+        ctx.globalAlpha = 0.85; ctx.strokeStyle = C.ink2; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(bx - 5, y0); ctx.lineTo(bx, y0); ctx.lineTo(bx, y1); ctx.lineTo(bx - 5, y1); ctx.stroke();
+        ctx.textAlign = 'left'; ctx.fillStyle = C.ink2;
+        const tight = w < 560;
+        (tight ? ['harness', 'swap:', '13–16'] : ['same model,', 'harness swap:', '13–16 challenges']).forEach((t, j) => ctx.fillText(t, bx + 8, (y0 + y1) / 2 + (j - 1) * f * 1.3));
+        // arrow: same harness, newer model
+        const ay0 = T + rh * 2.5 + bh / 2 + 3, ay1 = T + rh * 3.5 - bh / 2 - 3, ax = xOf(92.3) - 4;
+        ctx.strokeStyle = C.accent; ctx.fillStyle = C.accent; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(xOf(67.3) - 4, ay0); ctx.quadraticCurveTo(ax, ay0, ax, ay1 - 5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ax, ay1); ctx.lineTo(ax - 4, ay1 - 7); ctx.lineTo(ax + 4, ay1 - 7); ctx.closePath(); ctx.fill();
+        ctx.textAlign = 'right'; ctx.fillText(w < 560 ? 'newer model: +25 pts' : 'same harness, newer model: +25 points', ax - 10, (ay0 + ay1) / 2 + 2);
+      }
+      ctx.globalAlpha = 1;
+    },
+    // When the frameworks appeared: research agents vs the tools in the 2026 headlines.
+    'aof-timeline'(ctx, w, h, p) {
+      const f = clamp(w / 70, 9, 12), L = f * 1.5, R = w - f * 1.5;
+      const t0 = 2023, t1 = 2027, xOf = (t) => L + ((t - t0) / (t1 - t0)) * (R - L), g = ease(p);
+      const laneA = h * 0.4, laneB = h * 0.71, axis = h * 0.88;
+      const RES = [['PentestGPT', 2023 + 7.5 / 12], ['AutoAttacker', 2024 + 2 / 12], ['HackSynth', 2024 + 11 / 12], ['VulnBot · Incalmo', 2025 + 0.7 / 12], ['CAI', 2025 + 3.2 / 12]];
+      const AOF = [['PentAGI', 2025 + 0.2 / 12], ['HexStrike', 2025 + 6.3 / 12], ['CyberStrikeAI', 2025 + 10.3 / 12], ['Cairn', 2026 + 3.6 / 12], ['ARTEX', 2026 + 5.5 / 12]];
+      ctx.font = `${f}px ${MONO}`; ctx.textBaseline = 'middle';
+      // the 2026 headlines window
+      const hx0 = xOf(2026 + 9 / 12), hx1 = xOf(2027);
+      ctx.globalAlpha = 0.08; ctx.fillStyle = C.accent; ctx.fillRect(hx0, h * 0.1, hx1 - hx0, axis - h * 0.1);
+      ctx.globalAlpha = 0.9; ctx.fillStyle = C.accent; ctx.textAlign = 'center'; ctx.fillText('headlines', (hx0 + hx1) / 2, h * 0.1 + f);
+      // axis + years
+      ctx.globalAlpha = 0.5; ctx.strokeStyle = C.ink; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(L, axis + 0.5); ctx.lineTo(L + (R - L) * g, axis + 0.5); ctx.stroke();
+      for (let y = 2023; y <= 2026; y++) {
+        const x = xOf(y);
+        ctx.globalAlpha = 0.12; ctx.beginPath(); ctx.moveTo(x + 0.5, h * 0.1); ctx.lineTo(x + 0.5, axis); ctx.stroke();
+        ctx.globalAlpha = 0.85; ctx.fillStyle = C.ink2; ctx.textAlign = 'left'; ctx.fillText(String(y), x + 4, axis + f * 1.2);
+      }
+      // lane captions
+      ctx.textAlign = 'left'; ctx.fillStyle = C.ink3; ctx.globalAlpha = 0.9;
+      ctx.fillText('research & open-source agents', L, laneA - f * 4.7);
+      ctx.fillStyle = C.accent; ctx.fillText('frameworks in the 2026 headlines', L, laneB - f * 4.7);
+      const lane = (items, y, col) => {
+        ctx.globalAlpha = 0.35; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke();
+        items.forEach(([name, t], i) => {
+          const x = xOf(t); if (x > L + (R - L) * g) return;
+          const lv = [-1.6, 1.7, -3.1, 3.2][i % 4], up = lv < 0, ly = y + f * lv;
+          ctx.globalAlpha = 1; ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke();
+          ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y + (up ? -7 : 7)); ctx.lineTo(x, ly + (up ? f * 0.6 : -f * 0.6)); ctx.stroke();
+          ctx.globalAlpha = 1; ctx.fillStyle = C.ink; ctx.textAlign = x > R - f * 8 ? 'right' : 'center'; ctx.fillText(name, x, ly);
+        });
+      };
+      lane(RES, laneA, C.ink3);
+      lane(AOF, laneB, C.accent);
+      ctx.globalAlpha = 1;
+    },
+
     // O — compound growth as coin stacks: paid-in (blue) vs growth (red), one drawdown.
     compound(ctx, w, h, p, rnd) {
       const Y = 40, step = 5, crashAt = 10 + 5 * Math.floor(rnd() * 3), stacks = [], years = [];
@@ -1827,7 +1958,7 @@
         const noise = makeNoise(seed);
         const sc = 1 / 95;
         ctx.strokeStyle = C.ink; ctx.lineWidth = 0.7;
-        ctx.globalAlpha = { evaluation: 0.12, signal: 0.07, network: 0.14, ad: 0.12, glyph: 0.05, 'glyph-red': 0.05, map: 0, campus: 0.06, compound: 0.16 }[kind] ?? 0.26;
+        ctx.globalAlpha = { evaluation: 0.12, signal: 0.07, network: 0.14, ad: 0.12, glyph: 0.05, 'glyph-red': 0.05, map: 0, campus: 0.06, compound: 0.16, 'attack-years': 0, 'harness-model': 0, 'aof-timeline': 0 }[kind] ?? 0.26;
         drawContours(ctx, w, h, (x, y) => noise(x * sc + seed % 97, y * sc), range(0.18, 0.86, mini ? 0.07 : 0.045), mini ? 9 : 7);
         // Frame.
         ctx.globalAlpha = 0.6; ctx.strokeStyle = C.ink3; ctx.lineWidth = 0.75;

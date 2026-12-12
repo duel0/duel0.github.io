@@ -1481,3 +1481,4 @@ h1, h2, h3, .section-title, .feature-title, .row-title, .pub-title, .contact-lin
 .scene-logs > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .scene-logs button { font: inherit; color: var(--ink-2); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; min-block-size: 24px; cursor: pointer; }
 .scene-logs button:hover, .scene-logs button:focus-visible { color: var(--ink); border-color: var(--ink-3); }
+@media (max-width: 600px) { .gen-fig.data-fig canvas { aspect-ratio: 4 / 3; } }
