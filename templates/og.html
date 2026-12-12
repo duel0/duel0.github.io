@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-og>
+<html lang="en" data-theme="dark" data-og{{noBg}}>
 <head>
   <meta charset="utf-8">
   <link rel="stylesheet" href="{{root}}assets/style.css">
@@ -26,6 +26,10 @@
     .og-desc { margin: 20px 0 0; font: 400 22px/1.4 var(--sans); color: var(--ink-2); }
     .og-foot { position: absolute; left: 64px; bottom: 54px; margin: 0; display: flex; align-items: center; gap: 14px; font: 15px var(--mono); color: var(--ink-3); }
     .og-foot b { width: 40px; height: 1px; background: var(--ink-3); }
+    .og-foot svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+    .og-foot svg .dim { opacity: .5; } .og-foot svg .node { fill: var(--accent); stroke: none; }
+    [data-no-bg] .og-kicker { margin-bottom: 22px; }
+    [data-no-bg] .og-title { font-size: 54px; }
     .og-logos { position: absolute; left: 560px; right: 30px; top: 500px; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 34px; opacity: .85; }
     .og-logos img { display: block; width: auto; }
     .og-logos .cr { height: 34px; } .og-logos .nap { height: 36px; } .og-logos .un { height: 38px; }
@@ -39,14 +43,10 @@
   <div class="og">
 {{logos}}    {{figure}}
     <div class="og-text">
-      <div class="og-brand">
-        <svg viewBox="0 0 32 32"><path d="M9 27V5h9"/><path d="M9 15h6"/><path d="M15 15h3.5a6 6 0 0 1 0 12H9"/><path class="dim" d="M18 5a5 5 0 0 1 0 10"/><circle class="node" cx="24" cy="21" r="1.9"/></svg>
-        <span>Francesco <i>Balassone</i></span>
-      </div>
-      <p class="og-kicker">{{kicker}}</p>
+{{brand}}      <p class="og-kicker">{{kicker}}</p>
       <h1 class="og-title">{{title}}</h1>
       <p class="og-desc">{{desc}}</p>
-      <p class="og-foot"><b></b>{{url}}</p>
+      <p class="og-foot">{{footMark}}<b></b>{{url}}</p>
     </div>
   </div>
   <script src="{{root}}assets/scene-logs.js"></script>
