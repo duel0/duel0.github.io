@@ -1666,14 +1666,15 @@
     'aof-timeline'(ctx, w, h, p) {
       const f = clamp(w / 70, 9, 12), L = f * 1.5, R = w - f * 1.5;
       const t0 = 2023, t1 = 2027, xOf = (t) => L + ((t - t0) / (t1 - t0)) * (R - L), g = ease(p);
-      const laneA = h * 0.4, laneB = h * 0.71, axis = h * 0.88;
+      const laneA = h * 0.31, laneB = h * 0.66, axis = h * 0.9;
       const RES = [['PentestGPT', 2023 + 7.5 / 12], ['AutoAttacker', 2024 + 2 / 12], ['HackSynth', 2024 + 11 / 12], ['VulnBot · Incalmo', 2025 + 0.7 / 12], ['CAI', 2025 + 3.2 / 12]];
       const AOF = [['PentAGI', 2025 + 0.2 / 12], ['HexStrike', 2025 + 6.3 / 12], ['CyberStrikeAI', 2025 + 10.3 / 12], ['Cairn', 2026 + 3.6 / 12], ['ARTEX', 2026 + 6.5 / 12]];
       ctx.font = `${f}px ${MONO}`; ctx.textBaseline = 'middle';
       // the 2026 headlines window
       const hx0 = xOf(2026 + 9 / 12), hx1 = xOf(2027);
       ctx.globalAlpha = 0.08; ctx.fillStyle = C.accent; ctx.fillRect(hx0, h * 0.1, hx1 - hx0, axis - h * 0.1);
-      ctx.globalAlpha = 0.9; ctx.fillStyle = C.accent; ctx.textAlign = 'center'; ctx.fillText('headlines', (hx0 + hx1) / 2, h * 0.1 + f);
+      ctx.globalAlpha = 0.9; ctx.fillStyle = C.accent; ctx.textAlign = 'right';
+      ctx.fillText('in the news:', hx1 - 4, h * 0.1 + f); ctx.fillText('Oct–Dec 2026', hx1 - 4, h * 0.1 + f * 2.3);
       // axis + years
       ctx.globalAlpha = 0.5; ctx.strokeStyle = C.ink; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(L, axis + 0.5); ctx.lineTo(L + (R - L) * g, axis + 0.5); ctx.stroke();
@@ -1700,6 +1701,16 @@
       };
       lane(RES, laneA, C.ink3);
       lane(AOF, laneB, C.accent);
+      // the lag: PentAGI was public long before the headlines
+      if (g > 0.95) {
+        const ax0 = xOf(AOF[0][1]) + 8, ax1 = hx0 - 3, ay = laneB + f * 4.6;
+        ctx.globalAlpha = 0.9; ctx.strokeStyle = C.accent; ctx.fillStyle = C.accent; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(ax0, ay); ctx.lineTo(ax1 - 6, ay); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(ax1, ay); ctx.lineTo(ax1 - 7, ay - 4); ctx.lineTo(ax1 - 7, ay + 4); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(ax0 - 8, ay - 5); ctx.lineTo(ax0 - 8, ay + 5); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillStyle = C.ink2;
+        ctx.fillText(w < 560 ? '21 months before the news' : 'PentAGI was public 21 months before the headlines', (ax0 + ax1) / 2, ay + f * 1.3);
+      }
       ctx.globalAlpha = 1;
     },
 
