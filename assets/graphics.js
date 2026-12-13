@@ -820,7 +820,7 @@
       const grow = lines.length > shown && shown >= 0 && !force;
       shown = lines.length;
       if (!lines.length) { body.innerHTML = '<div class="ll dim">… waiting for events (nothing has reached this machine yet)</div>'; return; }
-      body.innerHTML = '';
+      body.replaceChildren();
       lines.forEach(([lt, kind, text], i) => {
         const row = document.createElement('div');
         row.className = `ll ${kind}`;
@@ -1116,7 +1116,7 @@
         }
       });
       // Captured flags + route.
-      const picks = blocks.slice().sort(() => rnd() - 0.5).slice(0, 6)
+      const picks = blocks.toSorted(() => rnd() - 0.5).slice(0, 6)
         .map(([x, y, bw, bh]) => [x + bw / 2, y + bh / 2, Math.min(bw, bh)])
         .sort((a, b) => a[0] - b[0]);
       const route = [];
